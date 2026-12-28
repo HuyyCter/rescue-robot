@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Tìm Kiếm Nạn Nhân</title>
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/menu.css">
+    <link rel="stylesheet" href="/css/grid.css">
+    <link rel="stylesheet" href="/css/output.css">
+</head>
+
+<body>
+    <header class="header">🤖 Robot Tìm Kiếm Nạn Nhân</header>
+
+    <div class="app">
+        <aside class="menu">
+            <!-- 1. Bản đồ -->
+            <section class="menu-group">
+                <h2>1. Bản đồ</h2>
+                <!-- Giới hạn tối đa (max) chốt khi làm, sẽ gán ở menu.js -->
+                <div class="field-row">
+                    <label>Hàng <input type="number" id="rows-input" min="1" value="6"></label>
+                    <label>Cột <input type="number" id="cols-input" min="1" value="6"></label>
+                </div>
+                <button id="create-btn" class="full">Tạo lưới</button>
+                <div class="hint">Chọn công cụ, rồi click vào ô trên bản đồ</div>
+                <div class="brush-group">
+                    <button class="brush" data-brush="E" title="Empty: đất trống">E</button>
+                    <button class="brush" data-brush="O" title="Obstacle: vật cản">O</button>
+                    <button class="brush" data-brush="H" title="Hazard: khu vực nguy hiểm">H</button>
+                    <button class="brush" data-brush="V" title="Victim: nạn nhân">V</button>
+                    <button class="brush" data-brush="R" title="Đặt robot (click vào robot đã đặt để xóa)">🤖</button>
+                    <button class="brush" data-brush="A"
+                        title="Tác nhân hiểm họa (chỉ dùng cho nhóm Adversarial)">⚠</button>
+                </div>
+
+                <!-- Danh sách robot: robot-panel.js đổ các hàng vào #robot-list, ẩn khi chưa có robot -->
+                <div id="robot-panel" class="robot-panel" hidden>
+                    <h3>Robot</h3>
+                    <p class="hint">Chỉ nhóm CSP và Adversarial dùng nhiều robot, các nhóm khác chỉ dùng R1.</p>
+                    <div id="robot-list" class="robot-list"></div>
+                </div>
+            </section>
+
+            <!-- 2. Thuật toán -->
+            <section class="menu-group">
+                <h2>2. Thuật toán</h2>
+                <select id="algorithm-select"></select>
+            </section>
+
+            <!-- 3. Chạy -->
+            <section class="menu-group">
+                <h2>3. Chạy</h2>
+                <button id="run-btn" class="primary full">▶ Run</button>
+                <div class="controls">
+                    <button id="prev-btn">⏮ Prev</button>
+                    <button id="pause-btn">⏸ Pause</button>
+                    <button id="next-btn">Next ⏭</button>
+                </div>
+                <label class="speed">Tốc độ
+                    <input type="range" id="speed-input" min="1" max="10" value="5">
+                </label>
+                <button id="reset-btn" class="full">Đặt lại</button>
+            </section>
+        </aside>
+
+        <main class="stage">
+            <div id="grid-area">
+                <div id="grid"></div>
+            </div>
+
+            <!-- Chú thích loại ô -->
+            <ul class="legend" id="legend">
+                <li><span class="swatch swatch-e">E</span> Đất trống</li>
+                <li><span class="swatch swatch-o">O</span> Vật cản</li>
+                <li><span class="swatch swatch-h">H</span> Nguy hiểm</li>
+                <li><span class="swatch swatch-v">V</span> Nạn nhân</li>
+                <li id="legend-fog" hidden><span class="swatch swatch-fog">?</span> Sương mù</li>
+            </ul>
+
+            <!-- Dải thông báo: notice.js cập nhật -->
+            <div id="notice" class="notice" role="status" aria-live="polite">
+                <span id="notice-text"></span>
+                <span id="step-counter"></span>
+            </div>
+
+            <section id="output-panel" class="output-panel" hidden>
+                <h2>Chi tiết thực thi</h2>
+                <pre id="output-text"></pre>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="/js/main.js"></script>
+</body>
+
+</html>

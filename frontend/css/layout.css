@@ -1,0 +1,47 @@
+body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.header {
+    padding: 12px 20px;
+    font-size: 18px;
+    font-weight: 600;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.app {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+
+/* Menu dài hơn khi có danh sách robot nên cuộn dọc được */
+.menu {
+    width: 280px;
+    flex-shrink: 0;
+    padding: 16px;
+    overflow-y: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+}
+
+/* Vùng bản đồ: bản đồ ở trên, chú thích và dải thông báo xếp dưới */
+.stage {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Vùng đo kích thước để bản đồ co giãn cho vừa, bản đồ căn giữa trong này */
+#grid-area {
+    flex: 1;
+    min-height: 0;
+    margin: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

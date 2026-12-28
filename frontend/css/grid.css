@@ -1,0 +1,191 @@
+#grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--cell-size));
+    grid-template-rows: repeat(var(--rows), var(--cell-size));
+}
+
+.cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cell-size) * 0.35);
+    font-weight: 600;
+    user-select: none;
+    transition: background-color 0.3s, box-shadow 0.3s, color 0.3s;
+}
+
+/* Viền vẽ bằng box-shadow để các ô kề nhau không bị viền đôi.
+   Ô trong bản đồ (.cell.X) và ô trong chú thích (.swatch-x) dùng chung kiểu. */
+
+/* E: đất trống */
+.cell.E,
+.swatch-e {
+    background: var(--surface);
+    color: var(--neutral-400);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* O: vật cản */
+.cell.O,
+.swatch-o {
+    background: var(--obstacle);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px var(--obstacle);
+}
+
+/* H: khu vực nguy hiểm, nền xám nhạt sọc chéo */
+.cell.H,
+.swatch-h {
+    background: repeating-linear-gradient(45deg,
+            var(--neutral-300) 0 6px,
+            var(--neutral-100) 6px 12px);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--neutral-400);
+}
+
+/* V: nạn nhân chưa cứu */
+.cell.V,
+.swatch-v {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/* V đã cứu: nền trắng, viền và dấu ✓ màu primary */
+.cell.V.rescued {
+    background: var(--surface);
+    color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/* Sương mù: ẩn loại ô thật, hiện dấu ? (đặt sau các loại ô để thắng khi trùng độ ưu tiên) */
+.cell.fog,
+.swatch-fog {
+    background: var(--neutral-400);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px var(--neutral-400);
+}
+
+/* Ô có robot: đẩy ký hiệu xuống góc để không bị icon robot che */
+.cell.has-robot {
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px 5px;
+    font-size: calc(var(--cell-size) * 0.2);
+}
+
+#grid.editable .cell {
+    cursor: pointer;
+}
+
+#grid.editable .cell:hover {
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+/* Hiệu ứng ngắn khi cứu nạn nhân: vòng sáng primary lan ra rồi tắt */
+@keyframes rescue-pulse {
+    from {
+        box-shadow: inset 0 0 0 1px var(--primary),
+            0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+
+    to {
+        box-shadow: inset 0 0 0 1px var(--primary),
+            0 0 0 calc(var(--cell-size) * 0.3) color-mix(in srgb, var(--primary) 0%, transparent);
+    }
+}
+
+.cell.rescue-anim {
+    position: relative;
+    z-index: 1;
+    animation: rescue-pulse calc(var(--move-duration, 0.3s) * 1.5) ease-out;
+}
+
+/* Robot và tác nhân hiểm họa nằm đè lên bản đồ, di chuyển bằng --row / --col */
+.robot,
+.hazard-agent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: var(--cell-size);
+    height: var(--cell-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cell-size) * 0.55);
+    pointer-events: none;
+    transform: translate(calc(var(--col, 0) * var(--cell-size)),
+            calc(var(--row, 0) * var(--cell-size)));
+    transition: transform var(--move-duration, 0.3s) ease;
+}
+
+/* Nhãn R1, R2... ở góc trên trái ô để phân biệt các robot */
+.robot-label {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: calc(var(--cell-size) * 0.2);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--primary-dark);
+}
+
+/* Tác nhân hiểm họa: icon neutral rất đậm, khác robot */
+.hazard-agent {
+    color: var(--text);
+}
+
+/* Chú thích loại ô, nằm dưới bản đồ */
+.legend {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 16px;
+    margin: 0 24px 12px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.swatch {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Dải thông báo: lỗi nhập liệu, kết quả chạy, bộ đếm bước */
+.notice {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 42px;
+    margin: 0 24px 24px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 14px;
+}
+
+#step-counter {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
