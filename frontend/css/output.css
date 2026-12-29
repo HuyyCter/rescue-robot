@@ -1,0 +1,29 @@
+.output-panel {
+    flex-shrink: 0;
+    height: 200px;
+    margin: 0 24px 24px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.output-panel[hidden] {
+    display: none;
+}
+
+.output-panel h2 {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.output-panel pre {
+    flex: 1;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+}
