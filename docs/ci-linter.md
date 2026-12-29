@@ -12,13 +12,14 @@ CI tự động chạy mỗi khi:
 - Có `push` lên nhánh `main` hoặc các nhánh `ci/**`
 - Có `pull_request` nhắm vào nhánh `main`
 
-Workflow gồm **3 job chạy song song**:
+Workflow gồm **4 job chạy song song**:
 
 | Job | Nội dung kiểm tra |
 |---|---|
 | `linter` | `uv lock --check` → `uv sync --frozen` → `pre-commit validate-config` → `ruff check .` → `ruff format --check .` |
-| `test` | `uv sync --frozen` → `pytest -v` (unit test + API smoke test + contract test) |
-| `frontend` | Kiểm tra cú pháp ES Modules cho toàn bộ `frontend/js/*.js` bằng `node --check` (Node 22) |
+| `test` | `uv sync --frozen` → `pytest -v` (unit test + API smoke test + contract test + performance guard test) |
+| `frontend` | Kiểm tra cú pháp ES Modules cho toàn bộ `frontend/js/*.js` và `scripts/*.mjs` bằng `node --check` (Node 22) |
+| `perf-lint` | `uv run python scripts/lint_perf.py --min-fps 10 --max-ram 90` (kiểm tra RAM hệ thống < 90% và khung hình UI không drop dưới 10 FPS) |
 
 > **Lưu ý về frontend:** Hiện tại CI **chỉ kiểm tra cú pháp JS**, chưa bật kiểm tra tồn tại file static trong `frontend/index.html` vì `frontend/css/output.css` chưa được tạo. Sau khi bổ sung `output.css`, có thể mở rộng thêm smoke test kiểm tra các file `/css/*` và `/js/*` trả về HTTP `200`.
 
@@ -39,7 +40,7 @@ Pre-commit giúp tự động kiểm tra và format code **ngay trước mỗi l
 | `check-added-large-files` | Chặn commit nhầm file dung lượng lớn |
 | `ruff-check` | Chạy `uv run ruff check --fix` cho các file Python (dùng đúng phiên bản trong `uv.lock`) |
 | `ruff-format` | Chạy `uv run ruff format` cho các file Python |
-| `js-syntax-check` | Chạy `node --check` cho các file trong `frontend/js/*.js` |
+| `js-syntax-check` | Chạy `node --check` cho các file trong `frontend/js/*.js` và `scripts/*.mjs` |
 
 ### Cài đặt và sử dụng ở máy cá nhân
 
@@ -86,9 +87,34 @@ uv run ruff format --check .
 uv run ruff format .
 ```
 
+> **Note (cần bàn bạc thêm với nhóm):** Việc bật rule **kiểm tra độ dài code** (giới hạn số dòng tối đa cho mỗi file hoặc mỗi hàm, dự kiến dao động trong khoảng **150–300 dòng**) hiện **chưa áp dụng cứng** trong linter. Nhóm cần bàn bạc và thống nhất ngưỡng cụ thể (theo file hay theo hàm, mức 150 / 200 / 300 dòng và ngoại lệ cho file đặc biệt nếu có) trước khi đưa vào CI.
+
 ---
 
-## 4. Bộ test tự động (`pytest` + `pytest-timeout`)
+## 4. Linter kiểm tra tài nguyên (RAM) & Drop khung hình UI
+
+Bộ kiểm tra nằm ở `scripts/lint_perf.py` và `scripts/lint_ui_fps.mjs`, đảm bảo thuật toán và giao diện phát lại không gây tụt khung hình hoặc cạn kiệt bộ nhớ máy:
+
+- **Kiểm tra drop khung hình UI (`>= 10 FPS`):**
+  - `scripts/lint_ui_fps.mjs` nạp trực tiếp các module giao diện thật (`frontend/js/player.js`, `grid-view.js`, `output-view.js`) và đo thời gian render từng khung hình trên bản đồ stress tối đa `10×10` (5 nạn nhân, nhiều robot, sương mù, tác nhân hiểm họa) cùng toàn bộ trace thật sinh ra từ các thuật toán đã đăng ký.
+  - Nếu FPS tối thiểu tụt xuống **dưới 10 FPS** (thời gian render 1 khung hình > `100 ms`), linter báo lỗi và trả mã thoát khác `0`.
+- **Bảo vệ tài nguyên RAM (`ngắt tại 90%`):**
+  - `scripts/lint_perf.py` chạy từng thuật toán trong tiến trình con riêng biệt kèm watchdog theo dõi mức dùng RAM hệ thống (hỗ trợ đa nền tảng Windows / Linux / macOS bằng thư viện chuẩn Python).
+  - Cả watchdog phía Python lẫn kiểm tra trong Node.js (`os.freemem() / os.totalmem()`) đều **ngắt ngay tiến trình** nếu RAM hệ thống chạm **>= 90%** để tránh treo máy / hết RAM.
+
+### Lệnh chạy nhanh
+
+```bash
+# Chạy đầy đủ cả RAM guard (< 90%) và UI FPS linter (>= 10 FPS)
+uv run python scripts/lint_perf.py --min-fps 10 --max-ram 90
+
+# Hoặc chạy riêng kiểm tra FPS trên UI
+node scripts/lint_ui_fps.mjs --min-fps 10 --max-ram 90
+```
+
+---
+
+## 5. Bộ test tự động (`pytest` + `pytest-timeout`)
 
 Cấu hình nằm trong `pyproject.toml` dưới mục `[tool.pytest.ini_options]`:
 - `pythonpath = ["."]` để import trực tiếp `backend.*`
@@ -101,6 +127,7 @@ Cấu hình nằm trong `pyproject.toml` dưới mục `[tool.pytest.ini_options
 |---|---|
 | `tests/test_core.py` | Unit test cho tầng nền: `Grid`, `Recorder`, `Problem`, `Node`, `child_node`, `record_path`, `PriorityFrontier`. |
 | `tests/test_api_and_contracts.py` | Smoke test Flask (`GET /`, `GET /api/algorithms`, `POST /api/run` trả `404` khi sai tên thuật toán), kiểm tra tính hợp lệ của `registry`, và **Contract Test tự động** chạy trên mọi thuật toán đã cài đặt. |
+| `tests/test_perf_linter.py` | Kiểm thử đọc RAM hệ thống, cơ chế ngắt khẩn cấp khi RAM đạt `>= 90%` (kể cả kill tiến trình con) và ngưỡng khung hình UI `>= 10 FPS`. |
 
 ### Contract Test hoạt động ra sao?
 
@@ -115,7 +142,7 @@ Khi một thành viên thêm file thuật toán mới vào `backend/algorithms/<
 
 ---
 
-## 5. Checklist chạy tại máy trước khi push / mở PR
+## 6. Checklist chạy tại máy trước khi push / mở PR
 
 **Trên Windows PowerShell:**
 ```powershell
@@ -124,7 +151,8 @@ uv run pre-commit validate-config
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest -v
-Get-ChildItem frontend/js/*.js | ForEach-Object { node --check $_.FullName }
+uv run python scripts/lint_perf.py --min-fps 10 --max-ram 90
+Get-ChildItem frontend/js/*.js, scripts/*.mjs | ForEach-Object { node --check $_.FullName }
 ```
 
 **Trên macOS / Linux (Bash):**
@@ -134,12 +162,13 @@ uv run pre-commit validate-config
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest -v
-for f in frontend/js/*.js; do node --check "$f"; done
+uv run python scripts/lint_perf.py --min-fps 10 --max-ram 90
+for f in frontend/js/*.js scripts/*.mjs; do node --check "$f"; done
 ```
 
 ---
 
-## 6. Xử lý các lỗi CI thường gặp
+## 7. Xử lý các lỗi CI thường gặp
 
 | Lỗi trên CI | Nguyên nhân & Cách sửa |
 |---|---|
@@ -149,3 +178,5 @@ for f in frontend/js/*.js; do node --check "$f"; done
 | `ruff format --check .` báo lỗi | Chạy `uv run ruff format .` rồi commit lại. |
 | `pytest` báo `Timeout (>5.0s)` | Thuật toán có vòng lặp vô hạn hoặc duyệt quá sâu trên bản đồ nhỏ trong test. Kiểm tra lại điều kiện dừng / `explored` / vòng lặp nhánh. |
 | `node --check` báo `SyntaxError` | Sai cú pháp JavaScript ở file được in ra trong log. |
+| `[UI FPS LINT] Thất bại (< 10 FPS)` | Thời gian render 1 frame vượt quá `100 ms`. Kiểm tra lại số lượng `steps` sinh ra quá lớn hoặc tối ưu thao tác tính toán/cập nhật DOM trong `frontend/js/`. |
+| `[RAM GUARD] Ngắt khẩn cấp (>= 90%)` | Mức RAM hệ thống chạm ngưỡng 90% khi chạy thuật toán hoặc benchmark. Kiểm tra lại trạng thái lưu trong `explored`/frontier để tránh phình bộ nhớ. |

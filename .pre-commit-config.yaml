@@ -21,7 +21,7 @@ repos:
         types: [python]
 
       - id: js-syntax-check
-        name: frontend js syntax check
+        name: frontend & scripts js syntax check
         entry: uv run python -c "import subprocess, sys; [subprocess.run(['node', '--check', f], check=True) for f in sys.argv[1:]]"
         language: system
-        files: ^frontend/js/.*\.js$
+        files: ^(frontend/js/.*\.js|scripts/.*\.m?js)$
