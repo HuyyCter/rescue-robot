@@ -3,6 +3,8 @@
 Luật:
 - Lượt đi: R1, R2..., rồi đến hiểm họa. Hết một vòng thì rounds + 1.
 - Mỗi lượt: đi sang 1 ô kề hoặc đứng yên.
+- Hiểm họa chỉ được đi 2 vòng 1 lần (vòng thứ 2, 4, 6...).
+- Hiểm họa không được đi vào hay đứng lại trên ô còn nạn nhân.
 - Robot vào ô có nạn nhân thì cứu luôn.
 - Robot và hiểm họa trùng ô thì robot bị loại. Hiểm họa không qua được ô O.
 """
@@ -10,7 +12,8 @@ Luật:
 import heapq
 from typing import NamedTuple
 
-MAX_ROUNDS = 100  # chặn vòng lặp vô hạn khi robot cứ đứng yên
+MAX_ROUNDS = 50  # chặn vòng lặp vô hạn khi robot cứ đứng yên
+HAZARD_EVERY = 2  # hiểm họa đi 1 lần sau mỗi HAZARD_EVERY vòng
 RESCUE_SCORE = 1000
 CAUGHT_SCORE = -1000
 UNREACHABLE = 200
@@ -98,7 +101,11 @@ class Game:
     def actions(self, state):
         """Action là ô sẽ đến (bằng ô hiện tại nghĩa là đứng yên)."""
         if self.is_hazard_turn(state):
-            return [*self.grid.neighbors(state.hazard), state.hazard]
+            if state.rounds % HAZARD_EVERY != HAZARD_EVERY - 1:
+                return [state.hazard]  # vòng này hiểm họa chưa được đi
+            moves = [*self.grid.neighbors(state.hazard), state.hazard]
+            # Không chiếm ô còn nạn nhân; kẹt không còn ô nào thì đứng yên
+            return [m for m in moves if m not in state.victims] or [state.hazard]
         pos = state.positions[state.turn]
         if pos is None:
             return [None]
@@ -148,13 +155,17 @@ class Game:
         )
 
     def evaluate(self, state):
-        """Điểm đã có, trừ khoảng cách mỗi robot đến nạn nhân gần nhất."""
+        """Điểm đã có, trừ khoảng cách mỗi robot đến nạn nhân gần nhất.
+
+        Nạn nhân xa hơn số pin còn lại được tính là không đến được.
+        """
         value = state.score
         if state.victims:
             for i, pos in enumerate(state.positions):
                 if pos is not None:
-                    value -= min(
+                    nearest = min(
                         self.distances[i][v].get(pos, UNREACHABLE)
                         for v in state.victims
                     )
+                    value -= nearest if nearest <= state.batteries[i] else UNREACHABLE
         return value
